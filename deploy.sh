@@ -1,43 +1,43 @@
 #!/bin/bash
-# 视频下载API - Linux服务器部署脚本
-# 支持Ubuntu/Debian系统，包含连接优化
+# Video Download API - Linux Server Deployment Script
+# Supports Ubuntu/Debian systems with connection optimization
 
-set -e  # 遇到错误立即退出
+set -e  # Exit on error
 
-# 颜色定义
+# Color definitions
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-# 配置变量
+# Configuration variables
 PROJECT_NAME="video-download-api"
 SERVICE_NAME="video-download-api"
 SERVICE_PORT=8001
 DEPLOY_USER="apiuser"
 PROJECT_DIR="/home/$DEPLOY_USER/$PROJECT_NAME"
 
-# 日志函数
+# Logging functions
 log_info() {
-    echo -e "${BLUE}ℹ️ $1${NC}"
+    echo -e "${BLUE}[INFO] $1${NC}"
 }
 
 log_success() {
-    echo -e "${GREEN}✅ $1${NC}"
+    echo -e "${GREEN}[OK] $1${NC}"
 }
 
 log_warning() {
-    echo -e "${YELLOW}⚠️ $1${NC}"
+    echo -e "${YELLOW}[WARN] $1${NC}"
 }
 
 log_error() {
-    echo -e "${RED}❌ $1${NC}"
+    echo -e "${RED}[ERROR] $1${NC}"
 }
 
-# 检测操作系统
+# Detect operating system
 detect_os() {
-    log_info "检测操作系统..."
+    log_info "Detecting operating system..."
     
     if [ -f /etc/os-release ]; then
         . /etc/os-release
@@ -54,26 +54,26 @@ detect_os() {
                     OS_TYPE="debian"
                     PACKAGE_MANAGER="apt"
                 else
-                    log_error "不支持的操作系统: $ID"
-                    echo "本脚本仅支持Ubuntu/Debian系统"
+                    log_error "Unsupported OS: $ID"
+                    echo "This script only supports Ubuntu/Debian systems"
                     exit 1
                 fi
                 ;;
         esac
     else
-        log_error "无法检测操作系统"
+        log_error "Cannot detect operating system"
         exit 1
     fi
     
-    log_success "检测到操作系统: $ID $VERSION_ID (类型: $OS_TYPE)"
+    log_success "Detected OS: $ID $VERSION_ID (Type: $OS_TYPE)"
 }
 
-# 检测Python版本
+# Check Python version
 check_python_version() {
-    log_info "检查Python版本..."
+    log_info "Checking Python version..."
     
     if ! command -v python3 &> /dev/null; then
-        log_error "未找到python3，请先安装Python 3.8+"
+        log_error "python3 not found. Please install Python 3.8+"
         exit 1
     fi
     
@@ -81,22 +81,22 @@ check_python_version() {
     PYTHON_MAJOR=$(echo $PYTHON_VERSION | cut -d'.' -f1)
     PYTHON_MINOR=$(echo $PYTHON_VERSION | cut -d'.' -f2)
     
-    log_info "当前Python版本: $PYTHON_VERSION"
+    log_info "Current Python version: $PYTHON_VERSION"
     
     if ! python3 -m pip --version &> /dev/null; then
-        log_warning "pip3不可用，稍后尝试安装"
+        log_warning "pip3 not available, will try to install later"
     fi
     
     if [ "$PYTHON_MAJOR" -eq 3 ] && [ "$PYTHON_MINOR" -lt 8 ]; then
-        log_error "Python版本过低，当前: $PYTHON_VERSION，要求: 3.8+"
+        log_error "Python version too low. Current: $PYTHON_VERSION, Required: 3.8+"
         
         if [ -f "upgrade_python.sh" ]; then
-            echo "请运行升级脚本: chmod +x upgrade_python.sh && sudo ./upgrade_python.sh"
-            read -p "是否现在运行升级脚本？(y/N): " run_upgrade
+            echo "Please run upgrade script: chmod +x upgrade_python.sh && sudo ./upgrade_python.sh"
+            read -p "Run upgrade script now? (y/N): " run_upgrade
             if [[ "$run_upgrade" =~ ^[Yy]$ ]]; then
                 chmod +x upgrade_python.sh
                 ./upgrade_python.sh || {
-                    log_error "升级失败，部署终止"
+                    log_error "Upgrade failed, deployment terminated"
                     exit 1
                 }
                 check_python_version
@@ -104,17 +104,17 @@ check_python_version() {
                 exit 1
             fi
         else
-            echo "请下载并运行 Python 升级脚本"
+            echo "Please download and run Python upgrade script"
             exit 1
         fi
     else
-        log_success "Python版本兼容"
+        log_success "Python version compatible"
     fi
 }
 
-# 安装系统依赖
+# Install system dependencies
 install_system_deps() {
-    log_info "安装系统依赖..."
+    log_info "Installing system dependencies..."
     
     case "$OS_TYPE" in
         debian)
@@ -130,77 +130,77 @@ install_system_deps() {
             ;;
     esac
     
-    log_success "系统依赖安装完成"
+    log_success "System dependencies installed"
 }
 
-# 验证FFmpeg
+# Verify FFmpeg installation
 verify_ffmpeg() {
-    log_info "验证FFmpeg安装..."
+    log_info "Verifying FFmpeg installation..."
     
     if command -v ffmpeg &> /dev/null; then
         local ffmpeg_version=$(ffmpeg -version 2>&1 | head -1 | cut -d' ' -f3)
-        log_success "FFmpeg已安装: $ffmpeg_version"
+        log_success "FFmpeg installed: $ffmpeg_version"
     else
-        log_error "FFmpeg未安装，音频提取功能将不可用"
-        echo "请手动安装FFmpeg或重新运行脚本"
+        log_error "FFmpeg not installed, audio extraction will be unavailable"
+        echo "Please install FFmpeg manually or re-run the script"
         exit 1
     fi
 }
 
-# 创建用户
+# Create deployment user
 create_user() {
-    log_info "创建部署用户..."
+    log_info "Creating deployment user..."
     
     if ! id "$DEPLOY_USER" &>/dev/null; then
         if useradd -m -s /bin/bash "$DEPLOY_USER" 2>/dev/null; then
-            log_success "创建用户: $DEPLOY_USER"
+            log_success "Created user: $DEPLOY_USER"
         else
-            log_warning "用户创建失败，使用root用户运行"
+            log_warning "User creation failed, using root"
             DEPLOY_USER="root"
             PROJECT_DIR="/opt/$PROJECT_NAME"
         fi
     else
-        log_info "用户已存在: $DEPLOY_USER"
+        log_info "User already exists: $DEPLOY_USER"
     fi
     
     mkdir -p "$PROJECT_DIR"
     if [ "$DEPLOY_USER" != "root" ]; then
         chown -R "$DEPLOY_USER:$DEPLOY_USER" "$PROJECT_DIR" 2>/dev/null || {
-            log_warning "权限设置失败"
+            log_warning "Permission setting failed"
         }
     fi
 }
 
-# 复制项目文件
+# Copy project files
 copy_project() {
-    log_info "复制项目文件到 $PROJECT_DIR..."
+    log_info "Copying project files to $PROJECT_DIR..."
     
-    # 复制核心文件
-    for file in start.py requirements.txt api; do
+    # Copy core files
+    for file in start_production.py requirements.txt api; do
         if [ -e "$file" ]; then
             cp -r "$file" "$PROJECT_DIR/"
         else
-            log_error "未找到文件: $file"
+            log_error "File not found: $file"
             exit 1
         fi
     done
     
-    # 创建临时目录
+    # Create temp directory
     mkdir -p "$PROJECT_DIR/temp"
     
-    # 设置权限
+    # Set permissions
     if [ "$DEPLOY_USER" != "root" ]; then
         chown -R "$DEPLOY_USER:$DEPLOY_USER" "$PROJECT_DIR" 2>/dev/null || {
-            log_warning "权限设置失败"
+            log_warning "Permission setting failed"
         }
     fi
     
-    log_success "项目文件复制完成"
+    log_success "Project files copied"
 }
 
-# 创建虚拟环境
+# Create virtual environment
 create_venv() {
-    log_info "创建Python虚拟环境..."
+    log_info "Creating Python virtual environment..."
     
     cd "$PROJECT_DIR"
     
@@ -211,24 +211,24 @@ create_venv() {
     fi
     
     if [ ! -f "venv/bin/activate" ]; then
-        log_error "虚拟环境创建失败"
+        log_error "Virtual environment creation failed"
         exit 1
     fi
     
-    log_success "虚拟环境创建完成"
+    log_success "Virtual environment created"
 }
 
-# 安装Python依赖
+# Install Python dependencies
 install_python_deps() {
-    log_info "安装Python依赖..."
+    log_info "Installing Python dependencies..."
     
     cd "$PROJECT_DIR"
     
-    # 使用默认依赖文件
+    # Use default requirements file
     local req_file="requirements.txt"
-    log_info "使用依赖文件: $req_file"
+    log_info "Using requirements file: $req_file"
     
-    # 安装依赖的函数
+    # Function to install dependencies
     install_deps() {
         local file="$1"
         if [ "$DEPLOY_USER" = "root" ]; then
@@ -242,7 +242,7 @@ install_python_deps() {
                 pip install --upgrade pip -q
                 pip install -r '$file' -q
             " || {
-                log_warning "su命令失败，尝试直接安装"
+                log_warning "su command failed, trying direct install"
                 source venv/bin/activate
                 pip install --upgrade pip -q
                 pip install -r "$file" -q
@@ -250,18 +250,18 @@ install_python_deps() {
         fi
     }
     
-    # 尝试安装主依赖文件
+    # Try installing main requirements file
     if install_deps "$req_file" 2>/dev/null; then
-        log_success "Python依赖安装成功 (使用: $req_file)"
+        log_success "Python dependencies installed (using: $req_file)"
         return 0
     fi
     
-    # 如果主依赖安装失败，尝试fallback版本
-    log_warning "主依赖安装失败，创建紧急fallback版本..."
+    # If main install fails, try fallback version
+    log_warning "Main install failed, creating emergency fallback version..."
     
-    # 创建最保守的fallback依赖文件
+    # Create most conservative fallback requirements
     cat > "requirements-fallback.txt" << 'EOF'
-# 紧急fallback版本 - 最保守的依赖版本
+# Emergency fallback version - most conservative dependencies
 fastapi>=0.85.0
 uvicorn>=0.18.0
 requests>=2.20.0
@@ -273,14 +273,14 @@ aiohttp>=3.6.0
 yt-dlp>=2023.12.0
 EOF
     
-    log_info "尝试使用fallback版本..."
+    log_info "Trying fallback version..."
     if install_deps "requirements-fallback.txt" 2>/dev/null; then
-        log_success "Python依赖安装成功 (使用fallback版本)"
+        log_success "Python dependencies installed (using fallback)"
         return 0
     fi
     
-    # 最后的尝试 - 逐个安装
-    log_warning "fallback版本也失败，尝试逐个安装核心依赖..."
+    # Last attempt - install one by one
+    log_warning "Fallback also failed, trying individual package install..."
     
     local core_packages=("fastapi" "uvicorn" "requests" "pydantic" "aiofiles" "pyyaml" "aiohttp" "yt-dlp")
     
@@ -288,7 +288,7 @@ EOF
         source venv/bin/activate
         pip install --upgrade pip -q
         for package in "${core_packages[@]}"; do
-            pip install "$package" -q && log_info "✓ $package 安装成功" || log_warning "✗ $package 安装失败"
+            pip install "$package" -q && log_info "[+] $package installed" || log_warning "[-] $package failed"
         done
     else
         sudo -u "$DEPLOY_USER" bash -c "
@@ -296,21 +296,21 @@ EOF
             source venv/bin/activate
             pip install --upgrade pip -q
             for package in fastapi uvicorn requests pydantic aiofiles pyyaml aiohttp yt-dlp; do
-                pip install \"\$package\" -q && echo \"✓ \$package 安装成功\" || echo \"✗ \$package 安装失败\"
+                pip install \"\$package\" -q && echo \"[+] \$package installed\" || echo \"[-] \$package failed\"
             done
         "
     fi
     
-    log_success "核心依赖安装完成（逐个安装模式）"
+    log_success "Core dependencies installed (individual mode)"
 }
 
-# 创建系统服务
+# Create system service
 create_service() {
-    log_info "创建系统服务..."
+    log_info "Creating system service..."
     
     if ! command -v systemctl &> /dev/null; then
-        log_error "systemctl不可用，无法配置系统服务"
-        echo "请手动启动服务，参考部署指南"
+        log_error "systemctl not available, cannot configure system service"
+        echo "Please start service manually, refer to deployment guide"
         return 1
     fi
     
@@ -345,78 +345,78 @@ EOF
     systemctl daemon-reload
     systemctl enable "$SERVICE_NAME"
     
-    log_success "系统服务创建完成"
+    log_success "System service created"
 }
 
-# 配置防火墙
+# Configure firewall
 configure_firewall() {
-    log_info "配置防火墙..."
+    log_info "Configuring firewall..."
     
     if ! command -v systemctl &> /dev/null; then
-        log_info "跳过防火墙配置"
+        log_info "Skipping firewall configuration"
         return 0
     fi
     
     if systemctl is-active --quiet ufw; then
         ufw allow "$SERVICE_PORT/tcp" >/dev/null 2>&1
-        log_success "ufw防火墙已配置"
+        log_success "ufw firewall configured"
     elif systemctl is-active --quiet firewalld; then
         firewall-cmd --permanent --add-port="$SERVICE_PORT/tcp" >/dev/null 2>&1
         firewall-cmd --reload >/dev/null 2>&1
-        log_success "firewalld防火墙已配置"
+        log_success "firewalld firewall configured"
     else
-        log_info "未检测到活动防火墙"
+        log_info "No active firewall detected"
     fi
 }
 
-# 测试服务配置
+# Test service configuration
 test_service_config() {
-    log_info "测试服务配置..."
+    log_info "Testing service configuration..."
     
     cd "$PROJECT_DIR"
     
-    # 测试Python模块导入
+    # Test Python module import
     if [ "$DEPLOY_USER" = "root" ]; then
         source venv/bin/activate
-        python3 -c "import fastapi, uvicorn; print('✅ 核心依赖正常')" 2>/dev/null || {
-            log_error "核心依赖测试失败"
+        python3 -c "import fastapi, uvicorn; print('[OK] Core dependencies working')" 2>/dev/null || {
+            log_error "Core dependencies test failed"
             return 1
         }
     else
         sudo -u "$DEPLOY_USER" bash -c "
             cd '$PROJECT_DIR'
             source venv/bin/activate
-            python3 -c 'import fastapi, uvicorn; print(\"✅ 核心依赖正常\")' 2>/dev/null
+            python3 -c 'import fastapi, uvicorn; print(\"[OK] Core dependencies working\")' 2>/dev/null
         " || {
             source venv/bin/activate
-            python3 -c "import fastapi, uvicorn; print('✅ 核心依赖正常')" 2>/dev/null || {
-                log_error "核心依赖测试失败"
+            python3 -c "import fastapi, uvicorn; print('[OK] Core dependencies working')" 2>/dev/null || {
+                log_error "Core dependencies test failed"
                 return 1
             }
         }
     fi
     
-    # API模块导入测试
-    log_info "测试API模块导入..."
+    # API module import test
+    log_info "Testing API module import..."
     if [ "$DEPLOY_USER" = "root" ]; then
         source venv/bin/activate
         export PYTHONPATH="$PROJECT_DIR:$PYTHONPATH"
         python3 -c "
 try:
     from api.main import app
-    print('✅ API模块导入成功')
+    print('[OK] API module import successful')
 except Exception as e:
-    print(f'❌ API模块导入失败: {e}')
+    print(f'[ERROR] API module import failed: {e}')
     import traceback
     traceback.print_exc()
     raise
 " 2>/dev/null || {
-            log_error "API模块导入失败，检查错误详情："
+            log_error "API module import failed, checking error details:"
             python3 -c "
 try:
     from api.main import app
 except Exception as e:
-    print(f'详细错误: {e}')
+    print(f'Detailed error: {e}')
     import traceback
     traceback.print_exc()
 "
@@ -430,15 +430,15 @@ except Exception as e:
             python3 -c '
 try:
     from api.main import app
-    print(\"✅ API模块导入成功\")
+    print(\"[OK] API module import successful\")
 except Exception as e:
-    print(f\"❌ API模块导入失败: {e}\")
+    print(f\"[ERROR] API module import failed: {e}\")
     import traceback
     traceback.print_exc()
     raise
 '
         " 2>/dev/null || {
-            log_error "API模块导入失败，检查错误详情："
+            log_error "API module import failed, checking error details:"
             sudo -u "$DEPLOY_USER" bash -c "
                 cd '$PROJECT_DIR'
                 source venv/bin/activate
@@ -447,7 +447,7 @@ except Exception as e:
 try:
     from api.main import app
 except Exception as e:
-    print(f\"详细错误: {e}\")
+    print(f\"Detailed error: {e}\")
     import traceback
     traceback.print_exc()
 '
@@ -458,7 +458,7 @@ except Exception as e:
 try:
     from api.main import app
 except Exception as e:
-    print(f'详细错误: {e}')
+    print(f'Detailed error: {e}')
     import traceback
     traceback.print_exc()
 "
@@ -467,101 +467,101 @@ except Exception as e:
         }
     fi
     
-    log_success "服务配置测试通过"
+    log_success "Service configuration test passed"
     return 0
 }
 
-# 启动服务
+# Start service
 start_service() {
-    log_info "启动服务..."
+    log_info "Starting service..."
     
     if ! test_service_config; then
-        log_error "服务配置测试失败，终止部署"
+        log_error "Service configuration test failed, deployment terminated"
         exit 1
     fi
     
-    # 检查端口冲突
+    # Check port conflict
     if command -v netstat &> /dev/null && netstat -tulpn 2>/dev/null | grep -q ":$SERVICE_PORT "; then
-        log_warning "端口$SERVICE_PORT已被占用，尝试停止冲突服务"
+        log_warning "Port $SERVICE_PORT is occupied, trying to stop conflicting service"
         local pid=$(netstat -tulpn 2>/dev/null | grep ":$SERVICE_PORT " | awk '{print $7}' | cut -d'/' -f1 | head -1)
         if [ -n "$pid" ] && [ "$pid" != "-" ]; then
             kill -9 "$pid" 2>/dev/null || true
             sleep 1
         fi
     elif command -v ss &> /dev/null && ss -tulpn 2>/dev/null | grep -q ":$SERVICE_PORT "; then
-        log_warning "端口$SERVICE_PORT已被占用（ss检测）"
+        log_warning "Port $SERVICE_PORT is occupied (detected by ss)"
     fi
     
-    # 启动服务
+    # Start service
     systemctl stop "$SERVICE_NAME" 2>/dev/null || true
     systemctl start "$SERVICE_NAME"
     
-    # 检查服务状态
+    # Check service status
     sleep 3
     
     if systemctl is-active --quiet "$SERVICE_NAME"; then
-        log_success "服务启动成功"
+        log_success "Service started successfully"
         
-        # API检查
-        log_info "等待API启动..."
+        # API check
+        log_info "Waiting for API to start..."
         local attempts=0
         while [ $attempts -lt 8 ]; do
             if curl -s "http://localhost:$SERVICE_PORT/api/health" > /dev/null 2>&1; then
-                log_success "API服务正常运行"
+                log_success "API service is running normally"
                 echo ""
-                echo "🎉 部署完成！"
+                echo "=== Deployment Complete! ==="
                 echo "==============================================="
-                echo "🌐 服务地址: http://localhost:$SERVICE_PORT"
-                echo "🔍 API文档: http://localhost:$SERVICE_PORT/docs"
-                echo "❤️ 健康检查: http://localhost:$SERVICE_PORT/api/health"
+                echo "[*] Service URL: http://localhost:$SERVICE_PORT"
+                echo "[*] API Docs: http://localhost:$SERVICE_PORT/docs"
+                echo "[*] Health Check: http://localhost:$SERVICE_PORT/api/health"
                 echo ""
-                echo "🛠️ 管理命令:"
-                echo "  查看状态: systemctl status $SERVICE_NAME"
-                echo "  查看日志: journalctl -u $SERVICE_NAME -f"
-                echo "  停止服务: systemctl stop $SERVICE_NAME"
-                echo "  重启服务: systemctl restart $SERVICE_NAME"
+                echo "[*] Management Commands:"
+                echo "  View status: systemctl status $SERVICE_NAME"
+                echo "  View logs: journalctl -u $SERVICE_NAME -f"
+                echo "  Stop service: systemctl stop $SERVICE_NAME"
+                echo "  Restart service: systemctl restart $SERVICE_NAME"
                 echo ""
-                echo "🚀 性能提示:"
-                echo "  - 服务已启用自动重启，崩溃后会自动恢复"
-                echo "  - 日志通过systemd管理，支持日志轮转"
-                echo "  - 使用专用用户运行，提升安全性"
+                echo "[*] Performance Tips:"
+                echo "  - Auto-restart enabled, will recover after crash"
+                echo "  - Logs managed by systemd with rotation support"
+                echo "  - Running with dedicated user for security"
                 return 0
             fi
             attempts=$((attempts + 1))
             sleep 2
         done
         
-        log_warning "API服务响应超时，请检查日志"
-        echo "查看日志: journalctl -u $SERVICE_NAME -f"
+        log_warning "API service response timeout, please check logs"
+        echo "View logs: journalctl -u $SERVICE_NAME -f"
     else
-        log_error "服务启动失败"
+        log_error "Service start failed"
         echo ""
-        echo "🔍 调试信息:"
-        echo "1. 查看服务状态: systemctl status $SERVICE_NAME -l"
-        echo "2. 查看错误日志: journalctl -u $SERVICE_NAME -n 20"
-        echo "3. 手动测试: sudo -u $DEPLOY_USER bash -c 'cd $PROJECT_DIR && source venv/bin/activate && python start.py'"
+        echo "[*] Debug Information:"
+        echo "1. View service status: systemctl status $SERVICE_NAME -l"
+        echo "2. View error logs: journalctl -u $SERVICE_NAME -n 20"
+        echo "3. Manual test: sudo -u $DEPLOY_USER bash -c 'cd $PROJECT_DIR && source venv/bin/activate && python start_production.py'"
         
         echo ""
-        echo "🔍 最近错误:"
-        journalctl -u "$SERVICE_NAME" -n 5 --no-pager || echo "无法获取日志"
+        echo "[*] Recent errors:"
+        journalctl -u "$SERVICE_NAME" -n 5 --no-pager || echo "Cannot retrieve logs"
         exit 1
     fi
 }
 
-# 主函数
+# Main function
 main() {
-    echo "🚀 视频下载API - Linux服务器部署"
-    echo "支持Ubuntu/Debian，包含连接优化"
-    echo "====================================="
+    echo "=== Video Download API - Linux Server Deployment ==="
+    echo "Supports Ubuntu/Debian with connection optimization"
+    echo "====================================================="
     
-    # 检查root权限
+    # Check root privileges
     if [[ $EUID -ne 0 ]]; then
-        log_error "此脚本需要root权限运行"
-        echo "请使用: sudo $0"
+        log_error "This script requires root privileges"
+        echo "Please use: sudo $0"
         exit 1
     fi
     
-    # 执行部署步骤
+    # Execute deployment steps
     detect_os
     check_python_version
     install_system_deps
@@ -575,5 +575,5 @@ main() {
     start_service
 }
 
-# 运行主函数
+# Run main function
 main "$@"
