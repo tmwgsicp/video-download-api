@@ -20,27 +20,55 @@
 - **Python 3.8+** 
 - **FFmpeg** （音频提取必需）
 
-### 🎯 部署方式选择
+### 🎯 服务器部署（解决连接重置问题）
 
-#### 🖥️ 生产环境部署（推荐）
-
-**Linux/Ubuntu 系统**：
+#### 🖥️ Windows服务器（推荐）
 ```bash
-git clone https://github.com/tmwgsicp/video-download-api.git
-cd video-download-api
-chmod +x deploy.sh
-./deploy.sh
+# 一键启动 - 自动检查环境、安装依赖、启动服务
+run_stable.bat
 ```
 
-**Windows 系统**：
-```cmd
-# 1. 克隆项目
-git clone https://github.com/tmwgsicp/video-download-api.git
-cd video-download-api
+**特性：**
+- ✅ 自动检查Python和依赖
+- ✅ 缺失依赖自动安装
+- ✅ 解决 WinError 10054 连接重置问题
+- ✅ 服务崩溃自动重启
+- ✅ 详细的错误提示和故障排除建议
 
-# 2. 运行安装脚本
-双击运行 install.bat
+#### 🐧 Linux服务器（推荐）
+```bash
+# 一键部署 - 自动安装环境、配置服务、启动运行
+sudo chmod +x deploy.sh
+sudo ./deploy.sh
+
+# 服务管理
+sudo systemctl start video-download-api    # 启动
+sudo systemctl stop video-download-api     # 停止
+sudo systemctl status video-download-api   # 状态
+sudo journalctl -u video-download-api -f   # 日志
 ```
+
+**特性：**
+- ✅ 全自动环境部署
+- ✅ 配置为系统服务
+- ✅ 开机自动启动
+- ✅ 完整的日志管理
+
+#### 🔧 开发/手动启动
+```bash
+# 安装依赖
+pip install -r requirements.txt
+
+# 直接启动（推荐）
+python start_production.py
+```
+
+### 🌐 服务访问
+
+启动后通过以下地址访问：
+- **主页**: http://localhost:8001
+- **API文档**: http://localhost:8001/docs
+- **健康检查**: http://localhost:8001/api/health
 
 **FFmpeg安装**（音频提取功能）：
 ```cmd

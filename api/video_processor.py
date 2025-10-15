@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Optional, Dict, Tuple
 
 from .config import config
+from .cookies_manager import cookies_manager
 
 logger = logging.getLogger(__name__)
 
@@ -44,12 +45,13 @@ class VideoProcessor:
         }
         
         # 平台特定的处理策略
-        # 注意：抖音(douyin)由于反爬限制暂时不支持
+        # 现在支持抖音平台（需要配置cookies）
         self.platform_strategies = {
             'bilibili': self._get_bilibili_strategy,
             'xiaohongshu': self._get_xiaohongshu_strategy,
             'youtube': self._get_youtube_strategy,
             'tiktok': self._get_tiktok_strategy,
+            'douyin': self._get_douyin_strategy,
         }
         
         # 视频下载配置 - 多平台兼容的智能格式选择策略
@@ -99,8 +101,7 @@ class VideoProcessor:
         if 'bilibili.com' in url:
             return 'bilibili'
         elif 'douyin.com' in url or 'v.douyin.com' in url:
-            # 抖音暂时不支持，返回unsupported以便给出明确提示
-            return 'unsupported_douyin'
+            return 'douyin'
         elif 'xiaohongshu.com' in url:
             return 'xiaohongshu'
         elif 'youtube.com' in url or 'youtu.be' in url:
@@ -162,14 +163,33 @@ class VideoProcessor:
             'format': 'best[height<=720]/best',
         }
     
+    def _get_douyin_strategy(self):
+        """抖音平台的格式选择策略 - 需要cookies支持"""
+        return {
+            'format': 'best[height<=720]/best',
+            # 抖音特定的请求头
+            'http_headers': {
+                **self.base_opts.get('http_headers', {}),
+                'Referer': 'https://www.douyin.com/',
+                'Origin': 'https://www.douyin.com',
+                'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 14_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0.3 Mobile/15E148 Safari/604.1',
+            },
+            # 更保守的重试策略
+            'retries': 5,
+            'fragment_retries': 5,
+            'sleep_interval': max(2, config.request_sleep_interval),
+            'max_sleep_interval': max(10, config.max_request_sleep_interval),
+        }
+    
     def _get_optimized_opts(self, url: str, base_opts: dict) -> dict:
         """根据平台优化配置选项"""
         platform = self._get_platform_from_url(url)
         opts = base_opts.copy()
         
-        # 检查是否为不支持的平台
-        if platform == 'unsupported_douyin':
-            raise Exception("抖音平台由于反爬限制暂时不支持，建议使用其他平台的视频")
+        # 集成cookies管理器 - 为所有平台尝试配置cookies
+        cookies_config = cookies_manager.setup_platform_cookies(platform)
+        if cookies_config:
+            opts.update(cookies_config)
         
         if platform in self.platform_strategies:
             strategy = self.platform_strategies[platform]()
@@ -182,10 +202,17 @@ class VideoProcessor:
             opts.update(strategy)
             logger.info(f"使用 {platform} 平台优化策略，配置了反机器人检测选项")
             
-            # 对于 YouTube，添加额外的日志信息
+            # 对于不同平台的特殊提示
             if platform == 'youtube':
                 logger.info("YouTube 配置：使用真实浏览器 User-Agent 和请求头")
                 logger.info("YouTube 配置：启用重试机制和请求间隔")
+            elif platform == 'douyin':
+                cookies_file = cookies_manager.get_cookies_file(platform)
+                if cookies_file:
+                    logger.info("抖音配置：使用cookies文件进行身份验证")
+                else:
+                    logger.warning("抖音配置：未找到cookies文件，可能影响下载成功率")
+                    logger.info("抖音提示：建议配置cookies文件以提高成功率")
         else:
             logger.info("使用通用策略")
         

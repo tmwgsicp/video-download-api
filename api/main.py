@@ -19,6 +19,38 @@ from .video_processor import VideoProcessor
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Windows连接错误处理
+def setup_connection_error_handling():
+    """设置连接错误处理，忽略常见的客户端断开连接错误"""
+    import asyncio
+    
+    def exception_handler(loop, context):
+        exception = context.get('exception')
+        
+        # 忽略常见的连接重置错误（Windows特有）
+        if isinstance(exception, (ConnectionResetError, ConnectionAbortedError)):
+            # 这些通常是客户端突然断开连接导致的，不需要记录错误
+            return
+        
+        # 忽略特定的Windows错误代码
+        if isinstance(exception, OSError) and hasattr(exception, 'winerror'):
+            if exception.winerror in (10054, 10053, 10058):  # 连接重置相关错误
+                return
+        
+        # 其他异常正常记录
+        logger.warning(f"Asyncio异常: {context}")
+    
+    # 设置异常处理器
+    try:
+        loop = asyncio.get_event_loop()
+        loop.set_exception_handler(exception_handler)
+        logger.info("✅ 已设置连接错误处理器")
+    except Exception as e:
+        logger.warning(f"设置异常处理器失败: {e}")
+
+# 在应用启动时设置错误处理
+setup_connection_error_handling()
+
 app = FastAPI(
     title="视频下载API",
     description="简单的视频下载和音频提取API服务",
@@ -48,8 +80,6 @@ PROJECT_ROOT = Path(__file__).parent.parent
 # 创建临时目录
 TEMP_DIR = PROJECT_ROOT / "temp"
 TEMP_DIR.mkdir(exist_ok=True)
-
-# cookies管理器已移除，抖音等平台暂时不支持
 
 # 初始化文件清理管理器
 try:

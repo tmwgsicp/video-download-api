@@ -13,9 +13,6 @@ class Config:
         # 代理配置（可选）
         self.proxy_url: Optional[str] = os.getenv('VIDEO_PROXY_URL')
         
-        # YouTube 特定配置
-        self.youtube_cookies_path: Optional[str] = os.getenv('YOUTUBE_COOKIES_PATH')
-        
         # 请求间隔配置（秒）
         self.request_sleep_interval: int = int(os.getenv('REQUEST_SLEEP_INTERVAL', '1'))
         self.max_request_sleep_interval: int = int(os.getenv('MAX_REQUEST_SLEEP_INTERVAL', '5'))
@@ -34,17 +31,6 @@ class Config:
             print(f"✅ 使用代理: {self.proxy_url}")
         return config
     
-    def get_youtube_config(self) -> Dict[str, Any]:
-        """获取 YouTube 特定配置"""
-        config = {}
-        
-        # Cookies 配置
-        if self.youtube_cookies_path and os.path.exists(self.youtube_cookies_path):
-            config['cookiefile'] = self.youtube_cookies_path
-            print(f"✅ 使用 YouTube Cookies: {self.youtube_cookies_path}")
-        
-        return config
-    
     def get_enhanced_opts(self) -> Dict[str, Any]:
         """获取增强的配置选项"""
         opts = {
@@ -60,10 +46,6 @@ class Config:
         # 添加代理配置
         proxy_config = self.get_proxy_config()
         opts.update(proxy_config)
-        
-        # 添加 YouTube 特定配置
-        youtube_config = self.get_youtube_config()
-        opts.update(youtube_config)
         
         return opts
 

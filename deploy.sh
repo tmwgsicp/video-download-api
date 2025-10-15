@@ -1,5 +1,6 @@
-# 视频下载API部署脚本
-# 专注Ubuntu/Debian系统部署
+#!/bin/bash
+# 视频下载API - Linux服务器部署脚本
+# 支持Ubuntu/Debian系统，包含连接优化
 
 set -e  # 遇到错误立即退出
 
@@ -13,7 +14,7 @@ NC='\033[0m'
 # 配置变量
 PROJECT_NAME="video-download-api"
 SERVICE_NAME="video-download-api"
-SERVICE_PORT=8000
+SERVICE_PORT=8001
 DEPLOY_USER="apiuser"
 PROJECT_DIR="/home/$DEPLOY_USER/$PROJECT_NAME"
 
@@ -315,7 +316,7 @@ create_service() {
     
     cat > "/etc/systemd/system/$SERVICE_NAME.service" << EOF
 [Unit]
-Description=Video Download API Service
+Description=Video Download API Service - Optimized
 After=network.target
 
 [Service]
@@ -323,9 +324,19 @@ Type=simple
 User=$DEPLOY_USER
 WorkingDirectory=$PROJECT_DIR
 Environment=PATH=$PROJECT_DIR/venv/bin
-ExecStart=$PROJECT_DIR/venv/bin/python start.py
+Environment=HOST=0.0.0.0
+Environment=PORT=8001
+Environment=WORKERS=1
+Environment=AUTO_RESTART=true
+Environment=MAX_RESTART_ATTEMPTS=999
+Environment=TIMEOUT_KEEP_ALIVE=5
+Environment=LIMIT_CONCURRENCY=50
+Environment=LIMIT_MAX_REQUESTS=100
+ExecStart=$PROJECT_DIR/venv/bin/python start_production.py
 Restart=always
 RestartSec=3
+StandardOutput=append:$PROJECT_DIR/service.log
+StandardError=append:$PROJECT_DIR/service_error.log
 
 [Install]
 WantedBy=multi-user.target
@@ -539,9 +550,9 @@ start_service() {
 
 # 主函数
 main() {
-    echo "🚀 视频下载API部署脚本"
-    echo "专注Ubuntu/Debian系统部署"
-    echo "============================"
+    echo "🚀 视频下载API - Linux服务器部署"
+    echo "支持Ubuntu/Debian，包含连接优化"
+    echo "====================================="
     
     # 检查root权限
     if [[ $EUID -ne 0 ]]; then
