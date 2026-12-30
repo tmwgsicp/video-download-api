@@ -152,8 +152,9 @@ class VideoProcessor:
         }
         
         # 添加 YouTube 特定配置（如 cookies）
-        youtube_config = config.get_youtube_config()
-        strategy.update(youtube_config)
+        if hasattr(config, 'get_youtube_config'):
+            youtube_config = config.get_youtube_config()
+            strategy.update(youtube_config)
         
         return strategy
     
